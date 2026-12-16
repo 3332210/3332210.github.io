@@ -12,17 +12,18 @@ const tau = Math.PI * 2;
 
 let width, height, sceneCenters, fieldSize, fieldX, fieldY;
 let paused = reduced.matches;
-let dark = false;
+let dark = root.classList.contains('dark');
 let time = 0;
 let lastFrame = 0;
 let pending = 0;
-const pointer = { x: -1000, y: -1000, strength: 0 };
+let previousPoint, currentPoint;
+const flecks = [];
 
 function setTheme(value) {
   dark = value;
   root.classList.toggle('dark', dark);
   theme.setAttribute('aria-pressed', String(dark));
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#171b21' : '#f8f5ee';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#0e1926' : '#f8f5ee';
   requestDraw();
 }
 
@@ -31,11 +32,10 @@ function setPaused(value) {
   root.classList.toggle('paused', paused);
   motion.title = paused ? '开启动效' : '暂停动效';
   motion.setAttribute('aria-label', motion.title);
-  pointer.strength = 0;
+  resetWind();
   requestDraw();
 }
 
-try { dark = localStorage.getItem('inkward-theme') === 'dark'; } catch {}
 theme.hidden = motion.hidden = false;
 theme.onclick = () => {
   setTheme(!dark);
@@ -56,21 +56,28 @@ function mote() {
   const scatter = Math.random() + Math.random() - 1;
   const spiral = Math.floor(Math.random() * 3) * tau / 3 + scatter * .91 - radius * 5.6;
   const brush = Math.random();
-  const turn = brush * Math.PI * 1.94 - 1.3;
-  const stroke = .78 + scatter * (.03 + .23 * brush) + .021 * Math.sin(turn * 4);
+  const turn = brush * Math.PI * 1.58 + .12 + scatter * (.12 + brush * .4);
+  const pressure = Math.sin(brush * Math.PI) * (.68 + .35 * Math.sin(turn * 1.6));
+  const bristle = Math.sin(Math.round(scatter * 11) * .23);
+  const stroke = .47 + .065 * Math.sin(turn * 1.5) + .145 * brush ** 5
+    + pressure * (.13 * bristle + .11 * scatter) + .02 * Math.cos(angle * 5);
   const stain = radius * (.65 + .04 * scatter + .033 * Math.sin(angle * 5)
     + .026 * Math.cos(angle * 11) + .019 * Math.sin(angle * 23) + .012 * Math.sin(angle * 51));
   return {
     angle, radius, spiral, scatter,
+    offsetX: 0, offsetY: 0, windX: 0, windY: 0,
     dust: Math.sqrt(Math.random()),
     u: Math.random(), v: Math.random(), depth: Math.random(),
-    ringX: stroke * Math.cos(turn), ringY: stroke * Math.sin(turn),
+    taper: ease(brush * 6) * ease((1 - brush) * 3),
+    ringX: stroke * (Math.cos(turn) * 1.16 - Math.sin(turn) * .35) + .035,
+    ringY: stroke * Math.sin(turn) * .9,
     inkX: stain * Math.cos(angle), inkY: stain * Math.sin(angle)
   };
 }
 
 const motes = Array.from({ length: 6200 }, mote);
 function measure() {
+  resetWind();
   width = innerWidth;
   height = innerHeight;
   const scale = Math.min(devicePixelRatio, 2);
@@ -110,12 +117,93 @@ function onScroll() {
   requestDraw();
 }
 
-function disturb(event) {
-  if (paused) return;
-  pointer.x = event.clientX;
-  pointer.y = event.clientY;
-  pointer.strength = 1;
-  requestDraw();
+function resetWind() {
+  currentPoint = previousPoint = null;
+  flecks.length = 0;
+  for (const p of motes) {
+    p.offsetX = p.offsetY = p.windX = p.windY = 0;
+  }
+}
+
+function follow(event) {
+  if (paused || !event.isPrimary || stage > 3.5 || event.target.closest('a,button,header')) {
+    currentPoint = null;
+    return;
+  }
+  const point = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+  if (!currentPoint || point.at - currentPoint.at > 100 || event.type === 'pointerdown') {
+    previousPoint = point;
+  }
+  currentPoint = point;
+}
+
+// Sample the full path between frames, even when the pointer moves quickly.
+function sampleWind() {
+  if (!currentPoint || previousPoint === currentPoint) return;
+  const start = previousPoint;
+  const dx = currentPoint.x - start.x;
+  const dy = currentPoint.y - start.y;
+  previousPoint = currentPoint;
+  const length = Math.hypot(dx, dy);
+  if (length < .5 || length > 340) return;
+  return { x: start.x, y: start.y, ux: dx / length, uy: dy / length, length };
+}
+
+// A narrow wake follows the gesture, with softer motion in the distant layers.
+function carry(p, x, y, stroke, dt) {
+  if (stroke) {
+    const dx = x - stroke.x;
+    const dy = y - stroke.y;
+    const along = dx * stroke.ux + dy * stroke.uy;
+    const across = dy * stroke.ux - dx * stroke.uy;
+    const end = along - Math.max(0, Math.min(stroke.length, along));
+    const width = 12 + p.u * 14;
+    const weight = Math.exp(-((across / width) ** 2) - end * end / 1600);
+    const push = weight * Math.min(stroke.length, 54) * (.03 + p.depth ** 3 * .43);
+    const curl = p.scatter * .68 + Math.sin(p.angle + time) * .22;
+    const reverse = p.windX * stroke.ux + p.windY * stroke.uy < 0;
+    const retain = reverse ? 1 - weight * .7 : 1;
+    p.windX = p.windX * retain + push * (stroke.ux - stroke.uy * curl);
+    p.windY = p.windY * retain + push * (stroke.uy + stroke.ux * curl);
+  }
+  const follow = 1 - Math.exp(-dt * 13);
+  const settle = Math.exp(-dt * (2.2 + p.u * 2));
+  p.offsetX += (p.windX - p.offsetX) * follow;
+  p.offsetY += (p.windY - p.offsetY) * follow;
+  p.windX *= settle;
+  p.windY *= settle;
+}
+
+// Sparse grains catch the light over the lake, then drift apart.
+function drawFlecks(stroke, dt) {
+  if (stroke && stage < -.85) {
+    for (let d = Math.random() * 5; d < stroke.length; d += 5) {
+      const side = (Math.random() - .5) * 16;
+      const speed = 12 + Math.random() * 35;
+      flecks.push({
+        x: stroke.x + stroke.ux * d - stroke.uy * side,
+        y: stroke.y + stroke.uy * d + stroke.ux * side,
+        vx: stroke.ux * speed - stroke.uy * side * 3,
+        vy: stroke.uy * speed + stroke.ux * side * 3 - 12,
+        start: time, life: .42 + Math.random() * .62, size: .45 + Math.random() * .94
+      });
+    }
+  }
+  ctx.fillStyle = dark ? '#ffda9f' : '#59331e';
+  for (let i = flecks.length - 1; i >= 0; i--) {
+    const f = flecks[i];
+    const age = (time - f.start) / f.life;
+    if (age >= 1 || stage > -.7) {
+      flecks.splice(i, 1);
+      continue;
+    }
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    ctx.globalAlpha = (dark ? .82 : .52) * (1 - age) ** 2;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.size, 0, tau);
+    ctx.fill();
+  }
 }
 
 function requestDraw() {
@@ -124,17 +212,19 @@ function requestDraw() {
 
 function draw(now) {
   pending = 0;
-  if (!paused && now - lastFrame < 30) {
+  if (!paused && now - lastFrame < 15) {
     requestDraw();
     return;
   }
   const dt = Math.min(.06, (now - lastFrame) / 1000);
   lastFrame = now;
   ctx.clearRect(0, 0, width, height);
-  if (stage > 3.65 || document.hidden) return;
+  if (stage > 3.65 || document.hidden) {
+    resetWind();
+    return;
+  }
   if (!paused) {
     time += dt;
-    pointer.strength *= Math.exp(-dt * 1.6);
     requestDraw();
   }
   const phase = paused ? Math.round(stage) : stage;
@@ -147,7 +237,7 @@ function draw(now) {
   const count = Math.round(130 + density * (width < 700 ? 3850 : motes.length - 130));
   const mainColor = dark ? '#f8e9cd' : '#252420';
   const accent = dark ? '#ffa375' : '#a53621';
-  const radius = Math.min(width, height) * .21;
+  const stroke = sampleWind();
   const centerX = fieldX + Math.sin(time * .18) * 4;
   const centerY = fieldY + Math.cos(time * .22) * 5;
   for (let i = 0; i < count; i++) {
@@ -176,18 +266,13 @@ function draw(now) {
       y += (centerY + b * fieldSize - y) * density;
       size *= 1 + density * (.35 * spin + circle * .4 + ink * fieldSize / 57);
     }
-    if (pointer.strength > .01) {
-      const dx = x - pointer.x;
-      const dy = y - pointer.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance < radius) {
-        const force = (1 - distance / radius) ** 2 * pointer.strength * (1 + light);
-        x += (dx - dy * .37) * force;
-        y += (dy + dx * .37) * force;
-      }
+    if (stroke || Math.abs(p.offsetX) + Math.abs(p.offsetY) > .01) {
+      carry(p, x, y, stroke, dt);
+      x += p.offsetX;
+      y += p.offsetY;
     }
     ctx.fillStyle = i % 21 === 0 && ink < .5 ? accent : mainColor;
-    ctx.globalAlpha = (.09 + .35 * light + ink * .28) * (1 - release);
+    ctx.globalAlpha = (.09 + .35 * light + ink * .28) * (1 - release) * (1 - (circle - ink) * (1 - p.taper));
     if (big || size > 2.5) {
       ctx.beginPath();
       ctx.arc(x, y, size * .5, 0, tau);
@@ -200,16 +285,19 @@ function draw(now) {
     ctx.globalAlpha = circle - ink;
     ctx.fillStyle = accent;
     ctx.beginPath();
-    ctx.arc(centerX, centerY, fieldSize * .049, 0, tau);
+    ctx.arc(centerX, centerY, fieldSize * .029, 0, tau);
     ctx.fill();
   }
+  drawFlecks(stroke, dt);
   ctx.globalAlpha = 1;
 }
 
 addEventListener('resize', measure);
 addEventListener('scroll', onScroll, { passive: true });
-addEventListener('pointermove', disturb);
-addEventListener('pointerdown', disturb);
+addEventListener('pointermove', follow);
+addEventListener('pointerdown', follow);
+document.addEventListener('pointerleave', () => { currentPoint = null; });
+addEventListener('pointercancel', () => { currentPoint = null; });
 document.addEventListener('visibilitychange', requestDraw);
 setPaused(paused);
 setTheme(dark);

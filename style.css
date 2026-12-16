@@ -23,10 +23,10 @@
 }
 :root.dark {
   color-scheme: dark;
-  --paper: #171b21;
-  --ink: #f4ecdc;
-  --red: #f08c6f;
-  --muted: #c9c1b3;
+  --paper: #0e1926;
+  --ink: #f1ecdf;
+  --red: #e5aa72;
+  --muted: #bac6cf;
 }
 * { box-sizing: border-box }
 body, h1, h2, p, blockquote { margin: 0 }
@@ -131,10 +131,13 @@ nav [aria-current]::after {
   width: 100%;
   height: 93%;
   display: block;
-  filter: saturate(.53) brightness(1.048);
-  transition: filter .8s;
 }
-.dark .scenery img { filter: invert(1) saturate(.3) brightness(1.08) }
+.scenery img:first-child { filter: saturate(.53) brightness(1.048) }
+.moon { opacity: 0 }
+.dark .moon { opacity: 1 }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.paused) .moon { transition: opacity .55s ease-in-out }
+}
 .scenery::after {
   content: "";
   z-index: 0;

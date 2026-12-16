@@ -9,8 +9,13 @@
   <link rel="icon" href="seal.svg">
   <link rel="preload" href="cormorant.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="song.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <script src="ink.js" defer></script>
+  <script>
+    try {
+      if (localStorage.getItem('inkward-theme') === 'dark') document.documentElement.classList.add('dark');
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css?v=moon">
+  <script src="ink.js?v=moon" defer></script>
 </head>
 <body>
   <header>
@@ -30,7 +35,10 @@
   </header>
   <main>
     <section id="top" aria-label="卷首">
-      <div class="scenery"><img src="shanshui.webp" fetchpriority="high" alt="一叶小舟行过云山，远处雁群飞向朱红的日轮。"></div>
+      <div class="scenery">
+        <img src="shanshui.webp" alt="一叶小舟行过云山，远处雁群飞向天际。">
+        <img class="moon" src="moonlight.webp" alt="">
+      </div>
       <div class="title">
         <p class="zh">尘归守墨</p>
         <h1>Inkward</h1>
