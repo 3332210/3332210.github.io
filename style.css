@@ -1,0 +1,307 @@
+@font-face {
+  font-family: Cormorant;
+  src: url(cormorant.woff) format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: Song;
+  src: url(song.woff) format("woff");
+  font-display: swap;
+}
+:root {
+  --paper: #f8f5ee;
+  --ink: #211f1c;
+  --red: #a53320;
+  --muted: #645e54;
+  --edge: 5vw;
+  --inset: 10vw;
+  --header: clamp(78px, 12vh, 112px);
+  --latin: Cormorant, Baskerville, "Times New Roman", serif;
+  font-family: Song, "Songti SC", SimSun, serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+:root.dark {
+  color-scheme: dark;
+  --paper: #171b21;
+  --ink: #f4ecdc;
+  --red: #f08c6f;
+  --muted: #c9c1b3;
+}
+* { box-sizing: border-box }
+body, h1, h2, p, blockquote { margin: 0 }
+::selection { color: white; background: #a53320 }
+a, button {
+  color: inherit;
+  text-decoration: none;
+  transition: color .25s, border-color .25s;
+}
+a:hover, button:hover { color: var(--red) }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 5px }
+button {
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  background: transparent;
+  width: 42px;
+  height: 42px;
+}
+svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  height: var(--header);
+  padding: 0 var(--edge);
+  display: flex;
+  align-items: center;
+}
+header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -24% 0;
+  background: linear-gradient(var(--paper) 30%, color-mix(in srgb, var(--paper) 92%, transparent) 65%, transparent);
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .35s;
+}
+.scrolled header::before { opacity: 1 }
+.name, nav, .open, .zh, .signature, footer { display: flex; align-items: center }
+.name {
+  gap: 13px;
+  margin-right: auto;
+  font: 29px var(--latin);
+  letter-spacing: -.03em;
+}
+.name img { transform: rotate(-2deg) }
+nav {
+  gap: clamp(24px, 3.1vw, 62px);
+  font-size: 16px;
+  letter-spacing: .12em;
+}
+nav a { padding: 10px 0; position: relative }
+nav [aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--red);
+  transform: translateX(-80%);
+}
+.git { font: 20px var(--latin); letter-spacing: 0 }
+.git span { font: 15px Arial, sans-serif }
+#theme { margin: 0 -10px 0 2.6vw; position: relative }
+#theme::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px -1vw;
+  border-left: 1px solid;
+  opacity: .32;
+}
+.dark #theme path:first-child, :root:not(.dark) #theme g,
+.paused #motion path:first-child, :root:not(.paused) #motion path:last-child { display: none }
+#top {
+  height: 100vh;
+  height: 100svh;
+  min-height: 480px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.scenery, .scenery::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.scenery img {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 93%;
+  display: block;
+  filter: saturate(.53) brightness(1.048);
+  transition: filter .8s;
+}
+.dark .scenery img { filter: invert(1) saturate(.3) brightness(1.08) }
+.scenery::after {
+  content: "";
+  z-index: 0;
+  background: linear-gradient(var(--paper) 7%, transparent 18%),
+    linear-gradient(90deg, color-mix(in srgb, var(--paper) 75%, transparent), transparent 68%),
+    linear-gradient(transparent 81%, color-mix(in srgb, var(--paper) 82%, transparent));
+}
+.title {
+  position: absolute;
+  left: var(--inset);
+  top: 46%;
+  transform: translateY(-50%);
+}
+.zh {
+  gap: 1em;
+  font-size: clamp(19px, 1.63vw, 30px);
+  letter-spacing: .55em;
+}
+.zh::before { content: ""; width: 2em; height: 1px; background: var(--red) }
+h1 {
+  margin: .06em 0 .18em -.036em;
+  font: min(11.6vw, 22vh)/1.02 var(--latin);
+  letter-spacing: -.034em;
+}
+.verse {
+  font-size: clamp(17px, 1.37vw, 28px);
+  letter-spacing: .18em;
+}
+.open {
+  position: absolute;
+  bottom: 6vh;
+  left: var(--inset);
+  gap: 16px;
+  font-size: 15px;
+  letter-spacing: .3em;
+}
+.arrow, #motion {
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
+  border-radius: 50%;
+}
+.arrow { display: grid; place-items: center; position: relative; transition: transform .4s }
+.arrow::before { content: ""; height: 18px; border-left: 1px solid }
+.arrow::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: solid;
+  border-width: 0 1px 1px 0;
+  transform: translateY(4px) rotate(45deg);
+}
+.open:hover i { transform: translateY(5px) }
+#motion {
+  position: fixed;
+  z-index: 4;
+  right: var(--edge);
+  bottom: 6vh;
+  background: color-mix(in srgb, var(--paper) 58%, transparent);
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#realms { position: relative; z-index: 1 }
+.realm {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--header) var(--inset);
+  font-size: clamp(18px, 1.6vw, 30px);
+  line-height: 2.2;
+  letter-spacing: .12em;
+}
+.realm h2 {
+  font-weight: 400;
+  font-size: clamp(64px, 7vw, 128px);
+  line-height: 1.2;
+  margin: 0 0 .45em -.04em;
+}
+cite {
+  display: block;
+  margin-top: 1.6em;
+  font-style: normal;
+  font-size: .72em;
+  color: var(--muted);
+}
+article {
+  position: relative;
+  width: min(32em, 78%);
+  margin: auto;
+  padding: calc(var(--header) + 7vh) 0 12vh;
+  font-size: clamp(18px, 1.38vw, 23px);
+  line-height: 2.15;
+  letter-spacing: .06em;
+}
+article .zh { font-size: .82em; color: var(--red) }
+article h2 { font-weight: 400; font-size: 2.45em; letter-spacing: .23em; margin: .3em 0 1em }
+article p { margin-bottom: 1.3em }
+hr { width: 2em; border: none; border-bottom: 1px solid var(--red); margin: 3em auto }
+.signature { justify-content: flex-end; margin-top: 3em; gap: 15px; letter-spacing: .25em }
+footer {
+  margin: 0 var(--inset);
+  padding: 32px 0 56px;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  justify-content: space-between;
+}
+footer a:first-child { font: 21px var(--latin) }
+@media (min-aspect-ratio: 2/1) {
+  .scenery img { object-fit: cover; object-position: 50% 64% }
+  .scenery::after { background: linear-gradient(var(--paper) 7%, transparent 27%, transparent 80%, var(--paper)) }
+}
+@media (max-aspect-ratio: 5/4) {
+  .scenery {
+    top: 31%;
+    width: 130%;
+    left: -30%;
+  }
+  .scenery img { height: 100% }
+  .scenery::after { background: linear-gradient(var(--paper), transparent 27%, transparent 82%, var(--paper)) }
+  .title { top: 29% }
+  h1 { font-size: 15vw }
+}
+@media (max-width: 760px) {
+  :root { --header: 74px; --inset: 8vw; --edge: 6vw }
+  .name { font-size: 22px; gap: 8px }
+  .name img { width: 30px; height: 30px }
+  nav { gap: 5vw; font-size: 14px; letter-spacing: .04em }
+  .git { display: none }
+  #theme { margin-left: 3vw }
+  #theme::before { display: none }
+  .zh { font-size: 17px }
+  .verse { font-size: 16px; letter-spacing: .12em }
+  .open, #motion { bottom: 4vh }
+  .arrow, #motion { width: 38px; height: 38px }
+  .realm { font-size: 17px }
+  article { width: 83%; font-size: 17px }
+  article h2 { font-size: 2em }
+  footer { padding-bottom: 90px }
+}
+@media (max-aspect-ratio: 4/5) {
+  .scenery { top: 38%; width: 184%; left: -84%; bottom: 3.6% }
+  .title { top: 27% }
+  h1 { font-size: 20.6vw; margin: .12em 0 .24em -.035em }
+  .verse { font-size: clamp(14px, 3.95vw, 19px) }
+  .realm { justify-content: flex-start; padding-top: 15svh }
+  .realm h2 { font-size: 7.5svh }
+  .scrolled canvas { mask-image: linear-gradient(transparent 37%, black 51%) }
+}
+@media (max-height: 475px) and (orientation: landscape) {
+  :root { --header: 58px }
+  #top { min-height: 360px }
+  .title { top: 47% }
+  h1 { font-size: 19vh }
+  .realm h2 { font-size: 13vh; margin-bottom: .15em }
+  .realm { font-size: 16px }
+}
+@media (max-width: 365px) {
+  .name { font-size: 0 }
+  nav { gap: 6vw }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.paused) { scroll-behavior: smooth }
+}
